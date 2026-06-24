@@ -1,0 +1,29 @@
+# ── Secrets & credentials ────────────────────────────────────────
+.env
+linkedin_cookies.json
+
+# ── Generated / runtime data ─────────────────────────────────────
+jobs.db
+resumes/
+downloaded_files/*.html
+downloaded_files/*.lock
+
+# ── Python ───────────────────────────────────────────────────────
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+
+# ── IDE / OS ──────────────────────────────────────────────────────
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ── Chromedriver (auto-downloaded by seleniumbase) ────────────────
+chromedriver.exe

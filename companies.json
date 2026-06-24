@@ -1,0 +1,242 @@
+[
+  {
+    "name": "Google",
+    "tier": 1,
+    "type": "product",
+    "reason": "Top-tier product and research powerhouse"
+  },
+  {
+    "name": "Amazon",
+    "tier": 1,
+    "type": "product",
+    "reason": "Leading e\u2011commerce and cloud platform"
+  },
+  {
+    "name": "Microsoft",
+    "tier": 1,
+    "type": "product",
+    "reason": "Dominant software, OS, and cloud offerings"
+  },
+  {
+    "name": "Meta",
+    "tier": 1,
+    "type": "product",
+    "reason": "Top social\u2011media and VR product ecosystem"
+  },
+  {
+    "name": "Apple",
+    "tier": 1,
+    "type": "product",
+    "reason": "Premium hardware and integrated software ecosystem"
+  },
+  {
+    "name": "Netflix",
+    "tier": 1,
+    "type": "product",
+    "reason": "Pioneer streaming service with global scale"
+  },
+  {
+    "name": "Uber",
+    "tier": 2,
+    "type": "product",
+    "reason": "Strong mid\u2011tier consumer platform for mobility"
+  },
+  {
+    "name": "Airbnb",
+    "tier": 2,
+    "type": "product",
+    "reason": "Major marketplace for travel accommodations"
+  },
+  {
+    "name": "Stripe",
+    "tier": 2,
+    "type": "product",
+    "reason": "Fast\u2011growing payment infrastructure for developers"
+  },
+  {
+    "name": "Salesforce",
+    "tier": 2,
+    "type": "service",
+    "reason": "Leading enterprise SaaS CRM, but not FAANG level"
+  },
+  {
+    "name": "Flipkart",
+    "tier": 2,
+    "type": "product",
+    "reason": "Large e\u2011commerce platform with mature engineering but not FAANG scale"
+  },
+  {
+    "name": "Razorpay",
+    "tier": 2,
+    "type": "product",
+    "reason": "High\u2011growth fintech with solid engineering talent"
+  },
+  {
+    "name": "PhonePe",
+    "tier": 2,
+    "type": "product",
+    "reason": "Massive user base and strong tech culture in payments"
+  },
+  {
+    "name": "Zepto",
+    "tier": 2,
+    "type": "startup",
+    "reason": "Fast\u2011growing grocery startup using modern engineering stack"
+  },
+  {
+    "name": "CRED",
+    "tier": 2,
+    "type": "product",
+    "reason": "High\u2011visibility fintech product with strong engineering focus"
+  },
+  {
+    "name": "Swiggy",
+    "tier": 2,
+    "type": "product",
+    "reason": "Large\u2011scale food\u2011delivery platform with mature engineering practices"
+  },
+  {
+    "name": "Zomato",
+    "tier": 2,
+    "type": "product",
+    "reason": "Global food platform with robust tech infrastructure"
+  },
+  {
+    "name": "Meesho",
+    "tier": 3,
+    "type": "startup",
+    "reason": "Rapidly scaling social\u2011commerce startup with mass\u2011hiring approach"
+  },
+  {
+    "name": "Groww",
+    "tier": 2,
+    "type": "product",
+    "reason": "Popular investment app with a strong engineering team"
+  },
+  {
+    "name": "Dream11",
+    "tier": 2,
+    "type": "product",
+    "reason": "High\u2011traffic fantasy sports platform with solid tech foundations"
+  },
+  {
+    "name": "Freshworks",
+    "tier": 2,
+    "type": "product",
+    "reason": "Strong mid\u2011tier product company with solid engineering culture."
+  },
+  {
+    "name": "Zoho",
+    "tier": 2,
+    "type": "product",
+    "reason": "Strong mid\u2011tier product company with solid engineering culture."
+  },
+  {
+    "name": "BrowserStack",
+    "tier": 2,
+    "type": "product",
+    "reason": "Strong mid\u2011tier product company with solid engineering culture."
+  },
+  {
+    "name": "Postman",
+    "tier": 2,
+    "type": "product",
+    "reason": "Strong mid\u2011tier product company with solid engineering culture."
+  },
+  {
+    "name": "Chargebee",
+    "tier": 2,
+    "type": "product",
+    "reason": "Strong mid\u2011tier product company with solid engineering culture."
+  },
+  {
+    "name": "Darwinbox",
+    "tier": 2,
+    "type": "product",
+    "reason": "Strong mid\u2011tier product company with solid engineering culture."
+  },
+  {
+    "name": "Leadsquared",
+    "tier": 2,
+    "type": "product",
+    "reason": "Strong mid\u2011tier product company with solid engineering culture."
+  },
+  {
+    "name": "Whatfix",
+    "tier": 2,
+    "type": "product",
+    "reason": "Strong mid\u2011tier product company with solid engineering culture."
+  },
+  {
+    "name": "Druva",
+    "tier": 2,
+    "type": "product",
+    "reason": "Strong mid\u2011tier product company with solid engineering culture."
+  },
+  {
+    "name": "Unacademy",
+    "tier": 2,
+    "type": "product",
+    "reason": "Strong mid\u2011tier product company with solid engineering culture."
+  },
+  {
+    "name": "Infosys",
+    "tier": 3,
+    "type": "service",
+    "reason": "Large IT services firm with limited product focus."
+  },
+  {
+    "name": "TCS",
+    "tier": 3,
+    "type": "service",
+    "reason": "World's largest IT services contractor, not product-focused."
+  },
+  {
+    "name": "Wipro",
+    "tier": 3,
+    "type": "service",
+    "reason": "Big IT services player with minimal proprietary products."
+  },
+  {
+    "name": "Cognizant",
+    "tier": 3,
+    "type": "service",
+    "reason": "Global consulting and outsourcing firm, not product-centric."
+  },
+  {
+    "name": "HCLTech",
+    "tier": 3,
+    "type": "service",
+    "reason": "Major IT services provider with few flagship products."
+  },
+  {
+    "name": "Tech Mahindra",
+    "tier": 3,
+    "type": "service",
+    "reason": "Large services and consulting firm, limited product line."
+  },
+  {
+    "name": "Mphasis",
+    "tier": 3,
+    "type": "service",
+    "reason": "Mid-sized IT services company, product offerings are niche."
+  },
+  {
+    "name": "LTIMindtree",
+    "tier": 3,
+    "type": "service",
+    "reason": "Combined services firm focused on delivery rather than products."
+  },
+  {
+    "name": "Hexaware",
+    "tier": 3,
+    "type": "service",
+    "reason": "IT services firm with niche automation tools, still service-oriented."
+  },
+  {
+    "name": "Persistent Systems",
+    "tier": 2,
+    "type": "product",
+    "reason": "Strong product engineering focus and own platforms, higher tier."
+  }
+]

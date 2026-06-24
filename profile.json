@@ -1,0 +1,116 @@
+{
+  "name": "Sai Eshan Eshan Reddy T",
+  "contact": {
+    "email": "saieshanjira@gmail.com",
+    "phone": "+919449815167",
+    "location": "Bengaluru, India",
+    "linkedin": "https://www.linkedin.com/in/sai-eshan-reddy-t-999389318/"
+  },
+  "sections": [
+    {
+      "id": "summary",
+      "name": "Summary",
+      "render": "text",
+      "enabled": true,
+      "text": ""
+    },
+    {
+      "id": "skills",
+      "name": "Skills",
+      "render": "tags",
+      "enabled": true,
+      "tags": [
+        "Programming Language: Python",
+        "UI Automation: Playwright",
+        "Test Frameworks: PyTest",
+        "TestNG",
+        "API Testing: Requests (Python)",
+        "REST API validation",
+        "Performance Testing: JMeter",
+        "Locust",
+        "Version Control: Git",
+        "GitHub",
+        "SaaS application testing",
+        "CI/CD: Jenkins ( automated test triggers on builds)",
+        "est suite design",
+        "maintenance",
+        "and optimization",
+        "Functional testing",
+        "Regression testing",
+        "Smoke testing",
+        "Integration testing (UI + API flows)",
+        "UAT support",
+        "Data Structures and Algorithms"
+      ]
+    },
+    {
+      "id": "experience",
+      "name": "Experience",
+      "render": "experience",
+      "enabled": true,
+      "items": [
+        {
+          "role": "Associate QA Engineer",
+          "company": "Conga",
+          "location": "Bengaluru",
+          "start": " 01/2023 ",
+          "end": "07/2025",
+          "description": "QA Automation Engineer – Conga (SaaS CPQ Platform)\nDesigned and implemented a scalable \nautomation framework using Python, Playwright, and PyTest, achieving \nautomation coverage for UI and backend workflows\nBuilt automation suite for \n90%+\nConga CPQ (Configure-Price-Quote) covering pricing rules, product configuration, and approval\nworkflows\nDeveloped reusable \nAPI automation framework using PyTest and Requests, validating microservices-based architecture\nand end-to-end business flows\nIntegrated automated regression suites into \nJenkins CI/CD pipelines, enabling continuous testing for every build and\ndeployment\nPerformed \ndatabase validation using SQL, ensuring backend data integrity across transactional workflows\nExecuted and maintained \ncross-functional testing (UI + API + DB) for SaaS multi-tenant environment\nCollaborated with developers and QA teams to define automation strategy and improve test reliability"
+        }
+      ]
+    },
+    {
+      "id": "education",
+      "name": "Education",
+      "render": "education",
+      "enabled": true,
+      "items": [
+        {
+          "degree": "B.Tech in Computer Science",
+          "school": "PES UNIVERSITY",
+          "location": "bengaluru",
+          "date": "2024",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "id": "languages",
+      "name": "Languages",
+      "render": "tags",
+      "enabled": true,
+      "tags": [
+        "English",
+        "Hindi"
+      ]
+    },
+    {
+      "id": "certificates",
+      "name": "Certificates",
+      "render": "list",
+      "enabled": false,
+      "items": [
+        "AWS Certified Solutions Architect – Associate (2024)"
+      ]
+    },
+    {
+      "id": "awards",
+      "name": "Awards",
+      "render": "list",
+      "enabled": false,
+      "items": []
+    },
+    {
+      "id": "projects",
+      "name": "Projects",
+      "render": "projects",
+      "enabled": true,
+      "items": [
+        {
+          "name": "",
+          "description": ""
+        }
+      ]
+    }
+  ]
+}

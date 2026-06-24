@@ -1,0 +1,7 @@
+fastapi
+uvicorn[standard]
+seleniumbase
+python-dotenv
+openai
+reportlab
+boto3

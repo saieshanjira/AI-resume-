@@ -1,0 +1,1765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Job Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:       #0D0D0D;
+    --surface:  #141414;
+    --card:     #1A1A1A;
+    --border:   #2A2A2A;
+    --accent:   #0A66C2;
+    --accent2:  #00C6FF;
+    --green:    #22DD66;
+    --yellow:   #FFB800;
+    --red:      #FF4455;
+    --text:     #E8E8E8;
+    --muted:    #666;
+    --mono:     'JetBrains Mono', monospace;
+    --sans:     'Syne', sans-serif;
+    --pane-w:   420px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.02) 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events: none;
+  }
+
+  .shell {
+    position: relative; z-index: 1;
+    display: flex; min-height: 100vh;
+    transition: padding-right .3s cubic-bezier(.4,0,.2,1);
+  }
+  .shell.pane-open { padding-right: var(--pane-w); }
+
+  .app { flex: 1; max-width: 1100px; margin: 0 auto; padding: 32px 24px; width: 100%; }
+
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 32px; }
+  .logo {
+    font-family: var(--sans); font-size: 22px; font-weight: 800;
+    letter-spacing: -0.5px; display: flex; align-items: center; gap: 10px;
+  }
+  .logo-dot {
+    width: 10px; height: 10px; background: var(--accent2);
+    border-radius: 50%; box-shadow: 0 0 12px var(--accent2);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; box-shadow: 0 0 12px var(--accent2); }
+    50%      { opacity: 0.5; box-shadow: 0 0 4px var(--accent2); }
+  }
+  .header-actions { display: flex; gap: 10px; }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex; gap: 2px; margin-bottom: 24px;
+    border-bottom: 1px solid var(--border); padding-bottom: 0;
+  }
+  .tab-btn {
+    font-family: var(--mono); font-size: 11px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 10px 18px; border: none; background: transparent;
+    color: var(--muted); cursor: pointer;
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+    transition: all .15s ease;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--accent2); border-bottom-color: var(--accent2); }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* ── Buttons ── */
+  .btn {
+    font-family: var(--mono); font-size: 11px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 8px 18px; border-radius: 4px; border: none;
+    cursor: pointer; transition: all .15s ease;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #0856a5; transform: translateY(-1px); }
+  .btn-primary:disabled { background: #333; color: #555; cursor: not-allowed; transform: none; }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent2); }
+  .btn-danger { background: transparent; color: var(--red); border: 1px solid #3A1A1A; font-size: 10px; }
+  .btn-danger:hover { background: #200A0A; border-color: var(--red); }
+  .btn-generate { background: var(--green); color: #000; font-weight: 700; font-size: 10px; padding: 6px 12px; }
+  .btn-generate:hover { background: #1ab855; transform: translateY(-1px); }
+  .btn-generate:disabled { background: #333; color: #555; cursor: wait; }
+  .btn-sm { padding: 5px 10px; font-size: 10px; }
+
+  /* ── Panel ── */
+  .panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 24px; margin-bottom: 24px;
+  }
+  .panel-title {
+    font-family: var(--sans); font-size: 11px; font-weight: 700;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 18px;
+  }
+  .filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 14px;
+  }
+  .filter-group { display: flex; flex-direction: column; gap: 5px; }
+  .filter-group label {
+    font-size: 10px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+  }
+  .filter-group input,
+  .filter-group select,
+  .filter-group textarea {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 4px; padding: 8px 10px;
+    color: var(--text); font-family: var(--mono); font-size: 12px;
+    transition: border-color .15s; width: 100%;
+  }
+  .filter-group input:focus,
+  .filter-group select:focus,
+  .filter-group textarea:focus { outline: none; border-color: var(--accent); }
+  .filter-group select option { background: var(--card); }
+  .skills-input { grid-column: 1 / -1; }
+  .full-width { grid-column: 1 / -1; }
+  .skills-note { font-size: 10px; color: var(--muted); margin-top: 3px; }
+  .jobs-hint { font-size: 10px; color: var(--muted); margin-top: 3px; }
+
+  .filter-actions {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border);
+  }
+
+  /* ── Status bar ── */
+  .status-bar { display: flex; align-items: center; gap: 12px; font-size: 11px; color: var(--muted); }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); transition: background .3s; }
+  .status-dot.running { background: var(--yellow); animation: pulse 1s infinite; }
+  .status-dot.done    { background: var(--green); }
+  .status-dot.error   { background: var(--red); }
+  .progress-bar-wrap { height: 2px; background: var(--border); border-radius: 1px; overflow: hidden; width: 140px; }
+  .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 1px; transition: width .4s ease; }
+
+  /* ── Results ── */
+  .results-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .results-title { font-family: var(--sans); font-size: 16px; font-weight: 700; }
+  .results-count { font-size: 11px; color: var(--muted); background: var(--card); border: 1px solid var(--border); padding: 3px 10px; border-radius: 20px; }
+
+  /* ── Job cards ── */
+  .jobs-list { display: flex; flex-direction: column; gap: 10px; }
+  .job-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 8px; padding: 18px 20px;
+    display: grid; grid-template-columns: 1fr auto;
+    gap: 12px; align-items: start;
+    transition: border-color .15s, transform .15s, box-shadow .15s;
+    animation: fadeUp .25s ease both;
+    cursor: pointer;
+  }
+  .job-card:hover { border-color: #3A3A3A; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,0,0,.3); }
+  .job-card.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent), 0 4px 20px rgba(10,102,194,.15);
+    transform: none;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .job-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .job-title { font-family: var(--sans); font-size: 15px; font-weight: 700; color: var(--text); }
+  .job-company { font-size: 12px; color: var(--accent2); font-weight: 500; margin-bottom: 6px; }
+  .job-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .meta-tag {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.06em;
+    padding: 3px 8px; border-radius: 3px;
+    background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+  }
+  .meta-tag.remote { border-color: #1A3A2A; color: var(--green); background: #0A1A0F; }
+  .meta-tag.hybrid { border-color: #3A2A0A; color: var(--yellow); background: #1A1500; }
+  .meta-tag.posted { color: var(--muted); }
+  .job-preview {
+    font-size: 11px; color: var(--muted); line-height: 1.6;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .job-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .job-actions .btn { pointer-events: all; }
+
+  /* ── Score badge ── */
+  .score-badge {
+    width: 48px; height: 48px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--sans); font-size: 13px; font-weight: 800;
+    border: 2px solid; flex-shrink: 0;
+  }
+  .score-high { border-color: var(--green);  color: var(--green);  background: #0A1A0F; }
+  .score-mid  { border-color: var(--yellow); color: var(--yellow); background: #1A1500; }
+  .score-low  { border-color: var(--muted);  color: var(--muted);  background: var(--surface); }
+
+  .tier-badge {
+    font-size: 9px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+    padding: 2px 7px; border-radius: 2px;
+  }
+  .tier-1 { background: #0D1F3A; color: var(--accent2); border: 1px solid #1A3A5A; }
+  .tier-2 { background: #1A1500; color: var(--yellow);  border: 1px solid #3A2A00; }
+  .tier-3 { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+
+  /* ── Detail Pane ── */
+  .detail-pane {
+    position: fixed; top: 0; right: 0; bottom: 0;
+    width: var(--pane-w);
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    z-index: 50;
+    display: flex; flex-direction: column;
+    transform: translateX(100%);
+    transition: transform .3s cubic-bezier(.4,0,.2,1);
+    overflow: hidden;
+  }
+  .detail-pane.open { transform: translateX(0); }
+  .pane-header {
+    padding: 20px 22px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 12px; flex-shrink: 0;
+  }
+  .pane-header-left { flex: 1; min-width: 0; }
+  .pane-close {
+    width: 30px; height: 30px; border-radius: 4px;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--muted); font-size: 16px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: all .15s;
+  }
+  .pane-close:hover { border-color: var(--red); color: var(--red); background: #1A0505; }
+  .pane-title {
+    font-family: var(--sans); font-size: 17px; font-weight: 800;
+    line-height: 1.25; margin-bottom: 4px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pane-company { font-size: 12px; color: var(--accent2); font-weight: 500; }
+  .pane-score-row {
+    padding: 14px 22px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 16px; flex-shrink: 0;
+  }
+  .pane-score-big { font-family: var(--sans); font-size: 36px; font-weight: 800; line-height: 1; }
+  .pane-score-meta { display: flex; flex-direction: column; gap: 3px; }
+  .pane-score-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+  .pane-tier { display: inline-flex; align-items: center; }
+  .pane-tags {
+    padding: 12px 22px;
+    display: flex; flex-wrap: wrap; gap: 6px;
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .pane-body {
+    flex: 1; overflow-y: auto; padding: 20px 22px;
+    scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+  }
+  .pane-body::-webkit-scrollbar { width: 4px; }
+  .pane-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .pane-section { margin-bottom: 22px; }
+  .pane-section-title {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 10px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .pane-section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* ── Parsed sections ── */
+  .parsed-summary {
+    font-size: 12px; color: #ccc; line-height: 1.7;
+    padding: 12px 14px; background: rgba(0,198,255,.05);
+    border-left: 2px solid var(--accent2); border-radius: 0 4px 4px 0;
+    margin-bottom: 4px;
+  }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; }
+  .info-chip { background: var(--card); border: 1px solid var(--border); border-radius: 5px; padding: 8px 10px; }
+  .info-chip-label { font-size: 9px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+  .info-chip-value { font-size: 12px; color: var(--text); }
+  .skill-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+  .skill-pill {
+    font-size: 10px; font-weight: 600;
+    padding: 3px 9px; border-radius: 20px;
+    background: rgba(10,102,194,.15); border: 1px solid rgba(10,102,194,.3);
+    color: var(--accent2);
+  }
+  .bullet-list { list-style: none; padding: 0; }
+  .bullet-list li {
+    font-size: 11px; color: #bbb; line-height: 1.6;
+    padding: 4px 0 4px 14px; position: relative;
+    border-bottom: 1px solid rgba(255,255,255,.04);
+  }
+  .bullet-list li:last-child { border-bottom: none; }
+  .bullet-list li::before { content: "›"; position: absolute; left: 0; color: var(--accent2); font-weight: 700; }
+  .bullet-list.nice li::before { color: var(--yellow); }
+  .bullet-list.perks li::before { color: var(--green); }
+  .raw-toggle {
+    font-size: 10px; color: var(--muted); cursor: pointer;
+    text-decoration: underline; text-underline-offset: 2px;
+    border: none; background: none; font-family: var(--mono);
+    padding: 0; margin-top: 8px; display: inline-block;
+  }
+  .raw-toggle:hover { color: var(--accent2); }
+  .raw-jd {
+    font-size: 11px; color: #777; line-height: 1.65;
+    white-space: pre-wrap; margin-top: 10px;
+    max-height: 280px; overflow-y: auto;
+    padding: 10px; background: var(--card);
+    border: 1px solid var(--border); border-radius: 4px;
+  }
+  .pane-footer {
+    padding: 16px 22px;
+    border-top: 1px solid var(--border);
+    display: flex; gap: 10px; flex-shrink: 0;
+    background: var(--surface);
+  }
+  .pane-footer .btn { flex: 1; padding: 10px 16px; font-size: 11px; justify-content: center; display: flex; align-items: center; gap: 6px; }
+  .btn-visit { background: transparent; color: var(--accent2); border: 1px solid rgba(0,198,255,.3); }
+  .btn-visit:hover { background: rgba(0,198,255,.06); border-color: var(--accent2); transform: translateY(-1px); }
+  .btn-gen-pane { background: var(--green); color: #000; font-weight: 700; border: none; }
+  .btn-gen-pane:hover { background: #1ab855; transform: translateY(-1px); }
+  .btn-gen-pane:disabled { background: #333; color: #555; cursor: wait; transform: none; }
+
+  @keyframes shimmer {
+    0%   { background-position: -400px 0; }
+    100% { background-position:  400px 0; }
+  }
+  .skeleton-line {
+    height: 11px; border-radius: 3px; margin-bottom: 8px;
+    background: linear-gradient(90deg, var(--card) 25%, #252525 50%, var(--card) 75%);
+    background-size: 800px 100%;
+    animation: shimmer 1.4s infinite;
+  }
+  .skeleton-line:last-child { width: 60%; }
+
+  /* ── Modal ── */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,.85);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+    opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .modal-backdrop.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 32px; width: 100%; max-width: 480px;
+    transform: scale(.96); transition: transform .2s;
+  }
+  .modal-backdrop.open .modal { transform: scale(1); }
+  .modal-title { font-family: var(--sans); font-size: 18px; font-weight: 800; margin-bottom: 6px; }
+  .modal-subtitle { font-size: 11px; color: var(--muted); margin-bottom: 24px; }
+  .modal-score { font-size: 42px; font-weight: 800; font-family: var(--sans); line-height: 1; margin-bottom: 4px; }
+  .modal-score-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 20px; }
+  .gaps-list { margin-bottom: 24px; }
+  .gap-item { font-size: 11px; color: var(--red); padding: 6px 0; border-bottom: 1px solid #1A0A0A; display: flex; gap: 6px; }
+  .gap-item:last-child { border-bottom: none; }
+  .modal-actions { display: flex; gap: 10px; }
+  .no-gaps { font-size: 11px; color: var(--green); padding: 10px 0; margin-bottom: 24px; }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
+  .empty-icon { font-size: 36px; margin-bottom: 12px; }
+  .empty-text { font-family: var(--sans); font-size: 15px; }
+  .empty-sub  { font-size: 11px; margin-top: 6px; }
+
+  .toast {
+    position: fixed; bottom: 24px; right: 24px; z-index: 200;
+    background: var(--card); border: 1px solid var(--border);
+    padding: 12px 18px; border-radius: 6px;
+    font-size: 12px; color: var(--text);
+    transform: translateY(20px); opacity: 0;
+    transition: all .25s ease; max-width: 300px;
+    pointer-events: none;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.error { border-color: var(--red); color: var(--red); }
+
+  /* ── AI Rules Tab ── */
+  .rules-section { margin-bottom: 28px; }
+  .rules-section-title {
+    font-family: var(--sans); font-size: 13px; font-weight: 700;
+    margin-bottom: 12px; color: var(--text);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .rules-section-title .section-icon {
+    font-size: 10px; padding: 2px 8px; border-radius: 3px;
+    background: rgba(0,198,255,.1); border: 1px solid rgba(0,198,255,.2);
+    color: var(--accent2); letter-spacing: 0.06em; font-family: var(--mono);
+  }
+  .rule-row {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 6px; padding: 14px 16px; margin-bottom: 10px;
+  }
+  .rule-row-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .rule-label { font-size: 12px; font-weight: 600; color: var(--text); }
+  .rule-sublabel { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* toggle switch */
+  .toggle-wrap { display: flex; align-items: center; gap: 8px; }
+  .toggle-label { font-size: 10px; color: var(--muted); }
+  .toggle {
+    position: relative; width: 36px; height: 20px;
+    background: var(--border); border-radius: 10px;
+    cursor: pointer; transition: background .2s;
+    border: none; flex-shrink: 0;
+  }
+  .toggle::after {
+    content: ''; position: absolute; top: 2px; left: 2px;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: #555; transition: all .2s;
+  }
+  .toggle.on { background: #1A3A0A; }
+  .toggle.on::after { left: 18px; background: var(--green); }
+
+  /* reorder up/down buttons in Manage Sections */
+  .reorder-btn {
+    width: 18px; height: 14px; padding: 0;
+    background: var(--card); border: 1px solid var(--border);
+    color: var(--muted); font-size: 7px; line-height: 1;
+    border-radius: 3px; cursor: pointer; transition: all .12s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .reorder-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent2); }
+  .reorder-btn:disabled { opacity: .3; cursor: not-allowed; }
+
+  .rule-hint {
+    font-size: 10px; color: var(--muted); line-height: 1.6;
+    padding: 8px 10px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 4px;
+  }
+  .rule-hint.lie { border-color: rgba(255,68,85,.2); background: rgba(255,68,85,.04); color: #cc8888; }
+  .rule-hint.honest { border-color: rgba(34,221,102,.2); background: rgba(34,221,102,.04); color: #88cc99; }
+
+  /* ── Custom Sections Tab ── */
+  .custom-section-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 6px; padding: 16px; margin-bottom: 10px;
+    animation: fadeUp .2s ease both;
+  }
+  .custom-section-header {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;
+  }
+  .custom-section-name { font-size: 12px; font-weight: 600; color: var(--text); }
+  .custom-section-actions { display: flex; gap: 6px; }
+  .section-content-preview {
+    font-size: 11px; color: var(--muted); line-height: 1.5;
+    white-space: pre-wrap; max-height: 60px; overflow: hidden;
+  }
+  .add-section-form {
+    background: var(--card); border: 1px dashed var(--border);
+    border-radius: 6px; padding: 16px; margin-top: 14px;
+  }
+  .add-section-form h4 {
+    font-size: 11px; font-weight: 600; color: var(--muted);
+    letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 12px;
+  }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .form-field { display: flex; flex-direction: column; gap: 4px; }
+  .form-field label { font-size: 10px; color: var(--muted); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+  .form-field input, .form-field textarea, .form-field select {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 4px; padding: 7px 9px;
+    color: var(--text); font-family: var(--mono); font-size: 11px;
+    transition: border-color .15s;
+  }
+  .form-field input:focus, .form-field textarea:focus, .form-field select:focus { outline: none; border-color: var(--accent); }
+  .form-field.full { grid-column: 1 / -1; }
+
+  /* ── Scrape by URL ── */
+  .url-scrape-box {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 8px; padding: 20px;
+  }
+  .url-input-row { display: flex; gap: 10px; margin-bottom: 14px; }
+  .url-input-row input {
+    flex: 1; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 4px; padding: 10px 12px;
+    color: var(--text); font-family: var(--mono); font-size: 12px;
+    transition: border-color .15s;
+  }
+  .url-input-row input:focus { outline: none; border-color: var(--accent2); }
+  .url-hint { font-size: 10px; color: var(--muted); margin-bottom: 18px; line-height: 1.6; }
+  .url-hint code { color: var(--accent2); background: rgba(0,198,255,.08); padding: 1px 5px; border-radius: 3px; }
+  .url-result {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 6px; padding: 16px; margin-top: 14px;
+    display: none;
+  }
+  .url-result.show { display: block; animation: fadeUp .2s ease; }
+  .url-result-title { font-family: var(--sans); font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  .url-result-company { font-size: 11px; color: var(--accent2); margin-bottom: 10px; }
+  .url-result-actions { display: flex; gap: 8px; margin-top: 12px; }
+
+  .info-banner {
+    padding: 10px 14px; border-radius: 4px; font-size: 11px; line-height: 1.6;
+    margin-bottom: 16px;
+  }
+  .info-banner.info { background: rgba(0,198,255,.06); border: 1px solid rgba(0,198,255,.15); color: #aaddff; }
+  .info-banner.warn { background: rgba(255,184,0,.06); border: 1px solid rgba(255,184,0,.15); color: #ddcc88; }
+
+  .spinner {
+    display: inline-block; width: 12px; height: 12px;
+    border: 2px solid var(--border); border-top-color: var(--accent2);
+    border-radius: 50%; animation: spin .7s linear infinite;
+    vertical-align: middle; margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="shell" id="shell">
+<div class="app">
+
+  <header>
+    <div class="logo">
+      <div class="logo-dot"></div>
+      Job Agent
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-ghost" onclick="resetDB()">Reset DB</button>
+    </div>
+  </header>
+
+  <!-- Top-level tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('scrape', this)">// Job Search</button>
+    <button class="tab-btn" onclick="switchTab('url', this)">// Pipeline</button>
+    <button class="tab-btn" onclick="switchTab('resume', this)">// Resume Builder</button>
+    <button class="tab-btn" onclick="switchTab('rules', this)">// AI Rules</button>
+    <button class="tab-btn" onclick="switchTab('prompt', this)">// AI Prompt</button>
+  </div>
+
+  <!-- ══ TAB: Job Search ══ -->
+  <div class="tab-pane active" id="tab-scrape">
+    <div class="panel">
+      <div class="panel-title">// Search Parameters</div>
+      <div class="filter-grid">
+        <div class="filter-group">
+          <label>Job Title / Keywords</label>
+          <input id="keywords" type="text" placeholder="Backend Engineer" value="Software Engineer"/>
+        </div>
+        <div class="filter-group">
+          <label>Location</label>
+          <input id="location" type="text" placeholder="Bengaluru" value="Bengaluru"/>
+        </div>
+        <div class="filter-group">
+          <label>Experience Level</label>
+          <select id="experience">
+            <option value="internship">Internship</option>
+            <option value="entry">Entry Level</option>
+            <option value="associate">Associate</option>
+            <option value="mid-senior" selected>Mid-Senior</option>
+            <option value="director">Director</option>
+            <option value="executive">Executive</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Date Posted</label>
+          <select id="date_posted">
+            <option value="past 24 hours" selected>Past 24 Hours</option>
+            <option value="past week">Past Week</option>
+            <option value="past month">Past Month</option>
+            <option value="any time">Any Time</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Work Type</label>
+          <select id="work_type">
+            <option value="any" selected>Any</option>
+            <option value="remote">Remote</option>
+            <option value="hybrid">Hybrid</option>
+            <option value="onsite">On-site</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>How Many Jobs</label>
+          <input id="max_jobs" type="number" min="1" max="100" value="10"/>
+          <div class="jobs-hint">Scraper will paginate until satisfied</div>
+        </div>
+        <div class="filter-group skills-input">
+          <label>Your Skills (comma separated)</label>
+          <input id="skills" type="text" placeholder="Python, FastAPI, PostgreSQL, AWS, Docker"/>
+          <div class="skills-note">Used to calculate job match score</div>
+        </div>
+      </div>
+      <div class="filter-actions">
+        <div class="status-bar">
+          <div class="status-dot" id="statusDot"></div>
+          <span id="statusText">idle</span>
+          <div class="progress-bar-wrap" id="progressWrap" style="display:none">
+            <div class="progress-bar-fill" id="progressFill" style="width:0%"></div>
+          </div>
+          <span id="progressText"></span>
+        </div>
+        <button class="btn btn-primary" id="scrapeBtn" onclick="startScrape()">▶ Find Jobs</button>
+      </div>
+    </div>
+
+    <div id="resultsSection" style="display:none">
+      <div class="results-header">
+        <div class="results-title">Results</div>
+        <div class="results-count" id="resultsCount">0 jobs</div>
+      </div>
+      <div class="jobs-list" id="jobsList"></div>
+    </div>
+
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">⌕</div>
+      <div class="empty-text">No jobs yet</div>
+      <div class="empty-sub">Set your filters and hit Find Jobs to start scraping</div>
+    </div>
+  </div>
+
+  <!-- ══ TAB: Scrape by URL (Pipeline) ══ -->
+  <div class="tab-pane" id="tab-url">
+    <div class="panel">
+      <div class="panel-title">// Continuous Scraping Pipeline</div>
+      <div class="info-banner info">
+        Paste LinkedIn job URLs one by one. The browser stays open — each URL is queued and scraped in sequence without restarting. Add new URLs anytime, even while one is being scraped.
+      </div>
+      <div class="url-scrape-box">
+        <div class="url-input-row">
+          <input id="urlInput" type="text" placeholder="https://www.linkedin.com/jobs/view/..." onkeydown="if(event.key==='Enter')addToPipeline()"/>
+          <button class="btn btn-primary" id="urlScrapeBtn" onclick="addToPipeline()">+ Queue</button>
+        </div>
+        <div class="filter-group" style="margin-bottom:12px">
+          <label>Your Skills (for scoring)</label>
+          <input id="urlSkills" type="text" placeholder="Python, FastAPI, AWS, Docker"/>
+        </div>
+
+        <!-- Pipeline Status -->
+        <div class="pipeline-status" id="pipelineStatus">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <div class="status-dot" id="pipelineDot"></div>
+              <span style="font-size:11px;color:var(--muted)" id="pipelineStatusText">idle</span>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-ghost btn-sm" onclick="stopPipeline()">⏹ Stop</button>
+              <button class="btn btn-danger btn-sm" onclick="resetPipeline()">Clear</button>
+            </div>
+          </div>
+
+          <!-- Current -->
+          <div id="pipelineCurrent" style="display:none;margin-bottom:14px">
+            <div style="font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px">
+              ⚡ Currently Scraping
+            </div>
+            <div style="font-size:11px;color:var(--accent2);word-break:break-all;padding:8px 10px;background:rgba(0,198,255,.06);border:1px solid rgba(0,198,255,.15);border-radius:4px" id="pipelineCurrentUrl">—</div>
+          </div>
+
+          <!-- Queue -->
+          <div id="pipelineQueueSection" style="display:none;margin-bottom:14px">
+            <div style="font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px">
+              ⏳ Queue (<span id="pipelineQueueCount">0</span>)
+            </div>
+            <div id="pipelineQueueList" style="max-height:120px;overflow-y:auto"></div>
+          </div>
+
+          <!-- Completed -->
+          <div id="pipelineCompletedSection" style="display:none">
+            <div style="font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px">
+              ✓ Completed (<span id="pipelineCompletedCount">0</span>)
+            </div>
+            <div id="pipelineCompletedList" style="max-height:240px;overflow-y:auto"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ TAB: Resume Builder ══ -->
+  <div class="tab-pane" id="tab-resume">
+    <div class="panel">
+      <div class="panel-title">// Personal Details</div>
+      <div class="filter-grid">
+        <div class="filter-group full-width">
+          <label>Full Name</label>
+          <input id="pdName" type="text" placeholder="Jane Doe" oninput="updateContact()"/>
+        </div>
+        <div class="filter-group">
+          <label>Email</label>
+          <input id="pdEmail" type="text" placeholder="jane@email.com" oninput="updateContact()"/>
+        </div>
+        <div class="filter-group">
+          <label>Phone</label>
+          <input id="pdPhone" type="text" placeholder="+91 ..." oninput="updateContact()"/>
+        </div>
+        <div class="filter-group">
+          <label>Location</label>
+          <input id="pdLocation" type="text" placeholder="City, State" oninput="updateContact()"/>
+        </div>
+        <div class="filter-group">
+          <label>LinkedIn</label>
+          <input id="pdLinkedin" type="text" placeholder="linkedin.com/in/..." oninput="updateContact()"/>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:20px; align-items:flex-start;">
+      <!-- Section editors -->
+      <div style="flex:1; min-width:0;">
+        <div id="resumeSectionsEditor"></div>
+      </div>
+
+      <!-- Manage Sections sidebar -->
+      <div style="width:260px; flex-shrink:0;">
+        <div class="panel" style="position:sticky; top:20px;">
+          <div class="panel-title">// Manage Sections</div>
+          <div id="manageSectionsList"></div>
+          <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
+            <div class="form-field">
+              <label>New Custom Section</label>
+              <input id="newCustomName" type="text" placeholder="e.g. Volunteering"/>
+            </div>
+            <div class="form-field" style="margin-top:8px;">
+              <label>Type</label>
+              <select id="newCustomRender">
+                <option value="text">Text block</option>
+                <option value="list">Bullet list</option>
+                <option value="tags">Tags / keywords</option>
+              </select>
+            </div>
+            <button class="btn btn-ghost btn-sm" style="margin-top:10px; width:100%;" onclick="addCustomSection()">+ Add Custom Section</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="display:flex; gap:10px; align-items:center;">
+      <button class="btn btn-primary" onclick="saveProfile()">Save Resume</button>
+      <button class="btn btn-ghost" onclick="previewProfile()">👁 Preview</button>
+      <button class="btn btn-generate" onclick="downloadProfilePdf()">↓ Download Resume</button>
+      <span id="profileSaved" style="font-size:10px;color:var(--green);display:none">✓ Saved</span>
+      <span style="font-size:10px;color:var(--muted); margin-left:auto;">Preview shows the exact PDF layout. Use a job's "Generate Resume" for an AI-tailored version.</span>
+    </div>
+  </div>
+
+  <!-- ══ TAB: AI Rules (dynamic) ══ -->
+  <div class="tab-pane" id="tab-rules">
+    <div class="panel">
+      <div class="panel-title">// AI Resume Rules — Per Section</div>
+      <div class="info-banner warn">
+        Set how much freedom the AI has when rewriting each section for a job. Sections come from your Resume Builder — enable a section there and it shows up here automatically.
+      </div>
+      <div id="aiRulesList"></div>
+      <div style="margin-top: 10px; display:flex; gap:10px; align-items:center">
+        <button class="btn btn-primary" onclick="saveRules()">Save Rules</button>
+        <button class="btn btn-ghost" onclick="resetRules()">Reset to Strict</button>
+        <span id="rulesSaved" style="font-size:10px;color:var(--green);display:none">✓ Saved — rules apply on next resume generation</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ TAB: AI Prompt ══ -->
+  <div class="tab-pane" id="tab-prompt">
+    <div class="panel">
+      <div class="panel-title">// Exact Prompt Sent to the AI</div>
+      <div class="info-banner info">
+        This is the real prompt built from your profile + AI Rules. The job description is inserted at
+        generation time — pick a scraped job below to see it with that JD, or leave blank for a template view.
+      </div>
+      <div style="display:flex; gap:10px; align-items:flex-end; margin-bottom:14px;">
+        <div class="filter-group" style="flex:1;">
+          <label>Preview with a scraped job (optional)</label>
+          <select id="promptJobSelect"></select>
+        </div>
+        <button class="btn btn-primary" onclick="loadPromptPreview()">Refresh Prompt</button>
+      </div>
+      <div style="font-size:10px;color:var(--muted);margin-bottom:6px;">MODEL: <span id="promptModel" style="color:var(--accent2)">—</span></div>
+      <div style="margin-bottom:6px;font-size:10px;font-weight:700;letter-spacing:0.08em;color:var(--muted)">SYSTEM PROMPT</div>
+      <pre id="promptSystem" class="raw-jd" style="max-height:340px;white-space:pre-wrap;">—</pre>
+      <div style="margin:12px 0 6px;font-size:10px;font-weight:700;letter-spacing:0.08em;color:var(--muted)">USER MESSAGE</div>
+      <pre id="promptUser" class="raw-jd" style="max-height:340px;white-space:pre-wrap;">—</pre>
+    </div>
+  </div>
+
+</div><!-- /.app -->
+
+<!-- Detail Pane -->
+<aside class="detail-pane" id="detailPane">
+  <div class="pane-header">
+    <div class="pane-header-left">
+      <div class="pane-title" id="paneTitle">—</div>
+      <div class="pane-company" id="paneCompany">—</div>
+    </div>
+    <button class="pane-close" onclick="closePane()" title="Close">✕</button>
+  </div>
+  <div class="pane-score-row">
+    <div class="pane-score-big" id="paneScore">—</div>
+    <div class="pane-score-meta">
+      <div class="pane-score-label">Match Score</div>
+      <div class="pane-tier" id="paneTier"></div>
+    </div>
+  </div>
+  <div class="pane-tags" id="paneTags"></div>
+  <div class="pane-body" id="paneBody">
+    <div class="pane-section">
+      <div class="pane-section-title">Description</div>
+      <div id="paneDesc">
+        <div class="skeleton-line" style="width:90%"></div>
+        <div class="skeleton-line" style="width:80%"></div>
+        <div class="skeleton-line" style="width:95%"></div>
+        <div class="skeleton-line"></div>
+      </div>
+    </div>
+  </div>
+  <div class="pane-footer">
+    <button class="btn btn-visit" id="paneVisitBtn" onclick="visitJob()">
+      <span>↗</span> Open Job
+    </button>
+    <button class="btn btn-gen-pane" id="paneGenBtn" onclick="generateFromPane()">
+      ✦ Generate Resume
+    </button>
+  </div>
+</aside>
+
+</div><!-- /.shell -->
+
+<!-- Resume Result Modal -->
+<div class="modal-backdrop" id="resumeModal">
+  <div class="modal">
+    <div class="modal-title" id="modalTitle">Resume Generated</div>
+    <div class="modal-subtitle" id="modalSubtitle"></div>
+    <div class="modal-score" id="modalScore"></div>
+    <div class="modal-score-label">ATS Match Score</div>
+    <div class="gaps-list" id="gapsList"></div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="downloadResume()">↓ Download PDF</button>
+      <button class="btn btn-ghost" onclick="previewTailored()">👁 Preview</button>
+      <a id="applyLink" target="_blank">
+        <button class="btn btn-ghost">Apply on LinkedIn →</button>
+      </a>
+      <button class="btn btn-ghost" onclick="closeModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Resume Preview Modal (shared by builder + tailored) -->
+<div class="modal-backdrop" id="previewModal">
+  <div class="modal" style="max-width:860px; width:90%; padding:0; overflow:hidden;">
+    <div style="display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--border);">
+      <div class="modal-title" style="margin:0;">Resume Preview</div>
+      <button class="pane-close" onclick="closePreview()" title="Close">✕</button>
+    </div>
+    <iframe id="previewFrame" style="width:100%; height:72vh; border:none; background:#fff;"></iframe>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ── State ────────────────────────────────────────────────────────
+  let pollInterval = null;
+  let currentPdf   = null;
+  let currentHtml  = null;
+  let currentApply = null;
+  let activeJobId  = null;
+  let activeJob    = null;
+  let jobsCache    = {};
+  let parsedCache  = {};
+  let lastUrlJobId = null;
+
+  // ── Resume Builder + AI Rules state ──────────────────────────────
+  // profileData mirrors profile.json: { name, contact:{}, sections:[ {id,name,render,enabled,...} ] }
+  let profileData = { name: '', contact: {}, sections: [] };
+
+  // aiRules: { section_id: 'strict' | 'balanced' | 'flexible' }  (persisted in localStorage)
+  let aiRules = JSON.parse(localStorage.getItem('aiRules') || '{}');
+
+  const RULE_LEVELS = ['strict', 'balanced', 'flexible', 'aggressive'];
+  const RULE_LEVEL_HINT = {
+    strict:     'Keep this section as you wrote it. Only light rephrasing — no new facts.',
+    balanced:   'Rewrite for relevance with stronger wording. Stays truthful, no invented numbers.',
+    flexible:   'Aggressively tailor to the JD. May embellish tone and infer adjacent details.',
+    aggressive: '⚡ GET THE JOB mode. AI will do whatever it takes — invent skills, rewrite experience as a perfect match, create projects.',
+  };
+
+  // ── Tab switching ────────────────────────────────────────────────
+  function switchTab(tabId, btn) {
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + tabId).classList.add('active');
+    if (btn) btn.classList.add('active');
+    else {
+      // find matching button
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        if (b.textContent.toLowerCase().includes(tabId)) b.classList.add('active');
+      });
+    }
+    if (tabId === 'prompt') loadPromptPreview();
+  }
+
+  // ── Scrape ──────────────────────────────────────────────────────
+  async function startScrape() {
+    const skills = document.getElementById('skills').value
+      .split(',').map(s => s.trim()).filter(Boolean);
+    const maxJobs = Math.max(1, Number(document.getElementById('max_jobs').value) || 10);
+    const body = {
+      keywords:    document.getElementById('keywords').value,
+      location:    document.getElementById('location').value,
+      experience:  document.getElementById('experience').value,
+      date_posted: document.getElementById('date_posted').value,
+      work_type:   document.getElementById('work_type').value,
+      max_jobs:    maxJobs,
+      skills,
+    };
+    if (!body.keywords.trim()) { toast('Enter job keywords first', true); return; }
+    try {
+      const res = await fetch('/scrape', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        toast(err.detail || 'Failed to start', true); return;
+      }
+      document.getElementById('scrapeBtn').disabled = true;
+      startPolling();
+    } catch (e) { toast('Could not connect to server', true); }
+  }
+
+  // ── Scrape by URL → Pipeline ────────────────────────────────────
+  let pipelinePollInterval = null;
+  let lastCompletedCount = 0;
+  let lastPipelineSignature = '';
+
+  async function addToPipeline() {
+    const url = document.getElementById('urlInput').value.trim();
+    if (!url) { toast('Paste a LinkedIn job URL first', true); return; }
+    if (!url.includes('linkedin.com')) { toast('URL must be a LinkedIn job link', true); return; }
+
+    const skills = document.getElementById('urlSkills').value
+      .split(',').map(s => s.trim()).filter(Boolean);
+
+    try {
+      const res = await fetch('/pipeline/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, skills }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        toast(err.detail || 'Failed to add to pipeline', true);
+        return;
+      }
+      document.getElementById('urlInput').value = '';
+      toast('URL queued for scraping');
+      startPipelinePolling();
+    } catch (e) {
+      toast('Server error — is the backend running?', true);
+    }
+  }
+
+  function startPipelinePolling() {
+    if (pipelinePollInterval) return;
+    pipelinePollInterval = setInterval(pollPipeline, 1500);
+    pollPipeline();
+  }
+
+  async function pollPipeline() {
+    try {
+      const res = await fetch('/pipeline/status');
+      const state = await res.json();
+      renderPipelineState(state);
+
+      // Stop polling once the pipeline is fully idle (not running, nothing queued/current)
+      if (!state.running && state.queue.length === 0 && !state.current_url) {
+        clearInterval(pipelinePollInterval);
+        pipelinePollInterval = null;
+      }
+    } catch (e) {}
+  }
+
+  function renderPipelineState(state) {
+    const dot = document.getElementById('pipelineDot');
+    const text = document.getElementById('pipelineStatusText');
+
+    if (state.current_status === 'scraping') {
+      dot.className = 'status-dot running';
+      text.textContent = 'scraping…';
+    } else if (state.running && state.current_status === 'waiting') {
+      dot.className = 'status-dot done';
+      text.textContent = 'waiting for URLs…';
+    } else if (state.running) {
+      dot.className = 'status-dot running';
+      text.textContent = 'active';
+    } else {
+      dot.className = 'status-dot';
+      text.textContent = 'idle';
+    }
+
+    // Build a signature of the visible pipeline state — only re-render the DOM when it changes
+    const signature = JSON.stringify({
+      cur: state.current_url,
+      q: state.queue,
+      c: (state.completed || []).map(c => `${c.url}:${c.status}:${c.rank_score}`),
+    });
+    if (signature === lastPipelineSignature) return;  // nothing changed → skip re-render (no flicker)
+    lastPipelineSignature = signature;
+
+    // Current
+    const curSection = document.getElementById('pipelineCurrent');
+    if (state.current_url) {
+      curSection.style.display = 'block';
+      document.getElementById('pipelineCurrentUrl').textContent = state.current_url;
+    } else {
+      curSection.style.display = 'none';
+    }
+
+    // Queue
+    const qSection = document.getElementById('pipelineQueueSection');
+    if (state.queue && state.queue.length > 0) {
+      qSection.style.display = 'block';
+      document.getElementById('pipelineQueueCount').textContent = state.queue.length;
+      document.getElementById('pipelineQueueList').innerHTML = state.queue.map(url =>
+        `<div style="font-size:11px;color:var(--muted);padding:4px 10px;border-bottom:1px solid var(--border);word-break:break-all">${esc(url)}</div>`
+      ).join('');
+    } else {
+      qSection.style.display = 'none';
+    }
+
+    // Completed
+    const compSection = document.getElementById('pipelineCompletedSection');
+    if (state.completed && state.completed.length > 0) {
+      compSection.style.display = 'block';
+      document.getElementById('pipelineCompletedCount').textContent = state.completed.length;
+      document.getElementById('pipelineCompletedList').innerHTML = state.completed.slice().reverse().map(c => {
+        const isErr = c.status === 'error';
+        const color = isErr ? 'var(--red)' : 'var(--green)';
+        const icon = isErr ? '✗' : '✓';
+        return `<div style="padding:8px 10px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px">
+          <span style="color:${color};font-weight:700;font-size:13px">${icon}</span>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+              ${esc(c.title || 'Unknown')} <span style="color:var(--accent2);font-weight:400">@ ${esc(c.company || '—')}</span>
+            </div>
+            <div style="font-size:10px;color:var(--muted);word-break:break-all;margin-top:2px">${esc(c.url || '')}</div>
+          </div>
+          ${c.rank_score ? `<div class="score-badge ${c.rank_score >= 90 ? 'score-high' : c.rank_score >= 60 ? 'score-mid' : 'score-low'}" style="width:36px;height:36px;font-size:11px">${c.rank_score}</div>` : ''}
+        </div>`;
+      }).join('');
+    } else {
+      compSection.style.display = 'none';
+    }
+
+    // Only refresh the main jobs list when a NEW job actually completes (not every poll)
+    const completedCount = (state.completed || []).length;
+    if (completedCount !== lastCompletedCount) {
+      lastCompletedCount = completedCount;
+      loadJobs();
+    }
+  }
+
+  async function stopPipeline() {
+    await fetch('/pipeline/stop', { method: 'POST' });
+    toast('Pipeline stopping after current job…');
+  }
+
+  async function resetPipeline() {
+    await fetch('/pipeline/reset', { method: 'POST' });
+    renderPipelineState({ running: false, current_url: null, current_status: 'idle', queue: [], completed: [] });
+    toast('Pipeline cleared');
+  }
+
+  function openScrapedJob() {
+    if (!lastUrlJobId) return;
+    switchTab('scrape', document.querySelectorAll('.tab-btn')[0]);
+    setTimeout(() => openPane(lastUrlJobId), 200);
+  }
+
+  // ── Polling ─────────────────────────────────────────────────────
+  function startPolling() {
+    pollInterval = setInterval(pollStatus, 2000);
+    pollStatus();
+  }
+
+  async function pollStatus() {
+    try {
+      const res   = await fetch('/status');
+      const state = await res.json();
+      updateStatusBar(state);
+      if (state.status === 'done') {
+        clearInterval(pollInterval);
+        document.getElementById('scrapeBtn').disabled = false;
+        loadJobs();
+      } else if (state.status === 'error') {
+        clearInterval(pollInterval);
+        document.getElementById('scrapeBtn').disabled = false;
+        toast('Scrape error: ' + (state.error || 'unknown'), true);
+      }
+    } catch (e) {}
+  }
+
+  function updateStatusBar(state) {
+    const dot  = document.getElementById('statusDot');
+    const text = document.getElementById('statusText');
+    const pw   = document.getElementById('progressWrap');
+    const pf   = document.getElementById('progressFill');
+    const pt   = document.getElementById('progressText');
+    dot.className = 'status-dot ' + state.status;
+    if (state.status === 'running') {
+      text.textContent = 'scraping';
+      pw.style.display = 'block';
+      const pct = state.total > 0 ? Math.min((state.found / state.total) * 100, 95) : 20;
+      pf.style.width = pct + '%';
+      pt.textContent = state.total > 0
+        ? state.found + ' / ' + state.total + ' jobs'
+        : 'collecting cards…';
+    } else if (state.status === 'done') {
+      text.textContent = 'done';
+      pw.style.display = 'none';
+      pt.textContent = '';
+      pf.style.width = '100%';
+    } else if (state.status === 'error') {
+      text.textContent = 'error';
+    } else {
+      text.textContent = 'idle';
+      pw.style.display = 'none';
+    }
+  }
+
+  // ── Load jobs ────────────────────────────────────────────────────
+  async function loadJobs() {
+    const res  = await fetch('/jobs');
+    const jobs = await res.json();
+    const empty   = document.getElementById('emptyState');
+    const section = document.getElementById('resultsSection');
+    const list    = document.getElementById('jobsList');
+    const count   = document.getElementById('resultsCount');
+    if (!jobs.length) { empty.style.display = 'block'; section.style.display = 'none'; return; }
+    empty.style.display   = 'none';
+    section.style.display = 'block';
+    count.textContent     = jobs.length + ' job' + (jobs.length !== 1 ? 's' : '');
+    list.innerHTML = jobs.map((j, i) => jobCard(j, i)).join('');
+  }
+
+  function jobCard(j, i) {
+    const score = j.rank_score || 0;
+    const scoreClass = score >= 90 ? 'score-high' : score >= 60 ? 'score-mid' : 'score-low';
+    const tierClass  = 'tier-' + (j.company_tier || 3);
+    const tierLabel  = j.company_tier === 1 ? 'T1' : j.company_tier === 2 ? 'T2' : 'T3';
+    const wt = (j.work_type || '').toLowerCase();
+    const wtClass = wt.includes('remote') ? 'remote' : wt.includes('hybrid') ? 'hybrid' : '';
+    return `
+    <div class="job-card" style="animation-delay:${i * 0.04}s" onclick="openPane(${j.id})" id="card-${j.id}">
+      <div class="job-main">
+        <div class="job-title-row">
+          <span class="job-title">${esc(j.title)}</span>
+          <span class="tier-badge ${tierClass}">${tierLabel} · ${esc(j.company_type || '')}</span>
+        </div>
+        <div class="job-company">${esc(j.company)}</div>
+        <div class="job-meta">
+          <span class="meta-tag">${esc(j.location || '')}</span>
+          ${j.work_type ? `<span class="meta-tag ${wtClass}">${esc(j.work_type)}</span>` : ''}
+          ${j.experience_level ? `<span class="meta-tag">${esc(j.experience_level)}</span>` : ''}
+          ${j.posted_at ? `<span class="meta-tag posted">🕐 ${esc(j.posted_at)}</span>` : ''}
+        </div>
+        <div class="job-preview">${esc(j.jd_preview || '')}</div>
+      </div>
+      <div class="job-actions">
+        <div class="score-badge ${scoreClass}">${score}</div>
+      </div>
+    </div>`;
+  }
+
+  // ── Detail Pane ──────────────────────────────────────────────────
+  async function openPane(jobId) {
+    if (activeJobId && activeJobId !== jobId) {
+      const old = document.getElementById('card-' + activeJobId);
+      if (old) old.classList.remove('active');
+    }
+    activeJobId = jobId;
+    const card = document.getElementById('card-' + jobId);
+    if (card) card.classList.add('active');
+
+    document.getElementById('shell').classList.add('pane-open');
+    document.getElementById('detailPane').classList.add('open');
+    document.getElementById('paneDesc').innerHTML = `
+      <div class="skeleton-line" style="width:90%"></div>
+      <div class="skeleton-line" style="width:80%"></div>
+      <div class="skeleton-line" style="width:95%"></div>
+      <div class="skeleton-line"></div>
+      <div class="skeleton-line" style="width:70%"></div>`;
+
+    if (!jobsCache[jobId]) {
+      try {
+        const res = await fetch(`/jobs/${jobId}`);
+        if (!res.ok) throw new Error('not found');
+        jobsCache[jobId] = await res.json();
+      } catch(e) { toast('Could not load job detail', true); return; }
+    }
+    const job = jobsCache[jobId];
+    activeJob = job;
+
+    const score = job.rank_score || 0;
+    const scoreColor = score >= 90 ? 'var(--green)' : score >= 60 ? 'var(--yellow)' : 'var(--muted)';
+    const tierClass  = 'tier-' + (job.company_tier || 3);
+    const tierLabel  = job.company_tier === 1 ? 'T1' : job.company_tier === 2 ? 'T2' : 'T3';
+    const wt = (job.work_type || '').toLowerCase();
+    const wtClass = wt.includes('remote') ? 'remote' : wt.includes('hybrid') ? 'hybrid' : '';
+
+    document.getElementById('paneTitle').textContent   = job.title || '—';
+    document.getElementById('paneCompany').textContent = job.company || '—';
+    document.getElementById('paneScore').textContent   = score;
+    document.getElementById('paneScore').style.color   = scoreColor;
+    document.getElementById('paneTier').innerHTML =
+      `<span class="tier-badge ${tierClass}">${tierLabel} · ${esc(job.company_type || '')}</span>`;
+
+    const tags = [];
+    if (job.location)         tags.push(`<span class="meta-tag">${esc(job.location)}</span>`);
+    if (job.work_type)        tags.push(`<span class="meta-tag ${wtClass}">${esc(job.work_type)}</span>`);
+    if (job.experience_level) tags.push(`<span class="meta-tag">${esc(job.experience_level)}</span>`);
+    if (job.posted_at)        tags.push(`<span class="meta-tag posted">🕐 ${esc(job.posted_at)}</span>`);
+    document.getElementById('paneTags').innerHTML = tags.join('');
+
+    if (parsedCache[jobId]) {
+      renderParsed(parsedCache[jobId], job.jd_text || '');
+    } else {
+      try {
+        const res = await fetch(`/jobs/${jobId}/parsed`);
+        if (!res.ok) throw new Error('parse failed');
+        const parsed = await res.json();
+        parsedCache[jobId] = parsed;
+        renderParsed(parsed, job.jd_text || '');
+      } catch(e) {
+        document.getElementById('paneDesc').textContent = job.jd_text || job.jd_preview || 'No description available.';
+      }
+    }
+  }
+
+  function section(title, html) {
+    if (!html) return '';
+    return `<div class="pane-section">
+      <div class="pane-section-title">${title}</div>
+      ${html}
+    </div>`;
+  }
+
+  function bullets(arr, cls='') {
+    if (!arr || !arr.length) return '';
+    return `<ul class="bullet-list ${cls}">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  }
+
+  function renderParsed(p, rawJd) {
+    const chips = [];
+    if (p.experience_required) chips.push({label:'Experience', val: p.experience_required});
+    if (p.location)            chips.push({label:'Location',   val: p.location});
+    if (p.employment_type)     chips.push({label:'Type',       val: p.employment_type});
+    const chipsHtml = chips.length ? `
+      <div class="info-grid">
+        ${chips.map(c => `
+          <div class="info-chip">
+            <div class="info-chip-label">${c.label}</div>
+            <div class="info-chip-value">${esc(c.val)}</div>
+          </div>`).join('')}
+      </div>` : '';
+    const skillsHtml = p.key_skills && p.key_skills.length
+      ? `<div class="skill-pills">${p.key_skills.map(s => `<span class="skill-pill">${esc(s)}</span>`).join('')}</div>`
+      : '';
+    const rawId = 'rawJd_' + Date.now();
+    const rawHtml = rawJd ? `
+      <button class="raw-toggle" onclick="toggleRaw('${rawId}')">show raw JD ↓</button>
+      <pre class="raw-jd" id="${rawId}" style="display:none">${esc(rawJd)}</pre>` : '';
+    document.getElementById('paneDesc').innerHTML = `
+      ${p.role_summary ? `<div class="parsed-summary">${esc(p.role_summary)}</div>` : ''}
+      ${section('Quick Info', chipsHtml)}
+      ${section('Key Skills', skillsHtml)}
+      ${section('Responsibilities', bullets(p.responsibilities))}
+      ${section('Requirements', bullets(p.requirements))}
+      ${p.nice_to_have && p.nice_to_have.length ? section('Nice to Have', bullets(p.nice_to_have, 'nice')) : ''}
+      ${p.perks_and_benefits && p.perks_and_benefits.length ? section('Perks & Benefits', bullets(p.perks_and_benefits, 'perks')) : ''}
+      ${p.about_company ? section('About the Company', `<p style="font-size:11px;color:#bbb;line-height:1.6">${esc(p.about_company)}</p>`) : ''}
+      ${rawHtml}
+    `;
+  }
+
+  function toggleRaw(id) {
+    const el = document.getElementById(id);
+    const btn = el.previousElementSibling;
+    if (el.style.display === 'none') { el.style.display = 'block'; btn.textContent = 'hide raw JD ↑'; }
+    else { el.style.display = 'none'; btn.textContent = 'show raw JD ↓'; }
+  }
+
+  function closePane() {
+    document.getElementById('detailPane').classList.remove('open');
+    document.getElementById('shell').classList.remove('pane-open');
+    if (activeJobId) {
+      const card = document.getElementById('card-' + activeJobId);
+      if (card) card.classList.remove('active');
+    }
+    activeJobId = null;
+    activeJob   = null;
+  }
+
+  function visitJob() {
+    if (activeJob && activeJob.apply_url) window.open(activeJob.apply_url, '_blank');
+    else toast('No link available for this job', true);
+  }
+
+  async function generateFromPane() {
+    if (!activeJobId) return;
+    const btn = document.getElementById('paneGenBtn');
+    btn.disabled = true; btn.textContent = 'Generating...';
+    try {
+      // attach current per-section rules to the request
+      const rules = getCurrentRules();
+      const res = await fetch(`/resume/${activeJobId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rules, custom_sections: [] }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        toast(err.detail || 'Generation failed', true);
+        return;
+      }
+      const data = await res.json();
+      currentPdf   = data.pdf_name;
+      currentHtml  = data.html || null;
+      currentApply = data.apply_url;
+      showModal(data);
+    } catch (e) { toast('Server error', true); }
+    finally { btn.disabled = false; btn.innerHTML = '✦ Generate Resume'; }
+  }
+
+  function getCurrentRules() {
+    // Only send rules for sections that exist & are enabled.
+    // Default to 'balanced' so resumes are tailored even if the user never opens AI Rules.
+    const out = {};
+    profileData.sections.filter(s => s.enabled !== false).forEach(s => {
+      out[s.id] = RULE_LEVELS.includes(aiRules[s.id]) ? aiRules[s.id] : 'balanced';
+    });
+    return out;
+  }
+
+  function showModal(data) {
+    const score = data.ats_score || 0;
+    const color = score >= 75 ? '#22DD66' : score >= 50 ? '#FFB800' : '#FF4455';
+    document.getElementById('modalTitle').textContent    = 'Resume Ready';
+    document.getElementById('modalSubtitle').textContent = data.title + ' @ ' + data.company;
+    document.getElementById('modalScore').textContent    = score + '/100';
+    document.getElementById('modalScore').style.color    = color;
+    document.getElementById('applyLink').href            = data.apply_url || '#';
+    const gapsList = document.getElementById('gapsList');
+    if (data.gaps && data.gaps.length) {
+      gapsList.innerHTML = data.gaps.map(g =>
+        `<div class="gap-item"><span>⚠</span><span>${esc(g)}</span></div>`
+      ).join('');
+    } else {
+      gapsList.innerHTML = '<div class="no-gaps">✓ No major skill gaps detected</div>';
+    }
+    document.getElementById('resumeModal').classList.add('open');
+  }
+
+  function closeModal() { document.getElementById('resumeModal').classList.remove('open'); }
+
+  function downloadResume() {
+    if (currentPdf) window.open('/resume/download/' + encodeURIComponent(currentPdf), '_blank');
+  }
+
+  // ══ RESUME BUILDER ════════════════════════════════════════════════
+  async function loadProfile() {
+    try {
+      const res = await fetch('/profile');
+      profileData = await res.json();
+    } catch (e) {
+      profileData = { name: '', contact: {}, sections: [] };
+    }
+    if (!profileData.contact) profileData.contact = {};
+    if (!profileData.sections) profileData.sections = [];
+    fillContactInputs();
+    renderManageSections();
+    renderBuilder();
+    renderAIRules();
+  }
+
+  function fillContactInputs() {
+    document.getElementById('pdName').value     = profileData.name || '';
+    document.getElementById('pdEmail').value    = profileData.contact.email || '';
+    document.getElementById('pdPhone').value    = profileData.contact.phone || '';
+    document.getElementById('pdLocation').value = profileData.contact.location || '';
+    document.getElementById('pdLinkedin').value = profileData.contact.linkedin || '';
+  }
+
+  function updateContact() {
+    profileData.name = document.getElementById('pdName').value;
+    profileData.contact = {
+      email:    document.getElementById('pdEmail').value,
+      phone:    document.getElementById('pdPhone').value,
+      location: document.getElementById('pdLocation').value,
+      linkedin: document.getElementById('pdLinkedin').value,
+    };
+  }
+
+  function findSection(id) { return profileData.sections.find(s => s.id === id); }
+
+  // ── Manage Sections (toggles + reorder) ────────────────────────
+  function renderManageSections() {
+    const c = document.getElementById('manageSectionsList');
+    c.innerHTML = profileData.sections.map((s, i) => `
+      <div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border)">
+        <div style="display:flex;flex-direction:column;gap:1px">
+          <button class="reorder-btn" onclick="moveSection(${i},-1)" ${i === 0 ? 'disabled' : ''} title="Move up">▲</button>
+          <button class="reorder-btn" onclick="moveSection(${i},1)" ${i === profileData.sections.length - 1 ? 'disabled' : ''} title="Move down">▼</button>
+        </div>
+        <span style="flex:1;font-size:12px;color:${s.enabled !== false ? 'var(--text)' : 'var(--muted)'}">${esc(s.name)}</span>
+        <button class="toggle ${s.enabled !== false ? 'on' : ''}" onclick="toggleSection('${s.id}')"></button>
+      </div>`).join('');
+  }
+
+  function moveSection(index, dir) {
+    const target = index + dir;
+    if (target < 0 || target >= profileData.sections.length) return;
+    const arr = profileData.sections;
+    [arr[index], arr[target]] = [arr[target], arr[index]];
+    renderManageSections();
+    renderBuilder();
+    renderAIRules();
+  }
+
+  function toggleSection(id) {
+    const s = findSection(id);
+    if (!s) return;
+    s.enabled = !(s.enabled !== false);
+    renderManageSections();
+    renderBuilder();
+    renderAIRules();
+  }
+
+  // ── Section editors ────────────────────────────────────────────
+  function renderBuilder() {
+    const c = document.getElementById('resumeSectionsEditor');
+    const enabled = profileData.sections.filter(s => s.enabled !== false);
+    if (!enabled.length) {
+      c.innerHTML = `<div class="panel" style="color:var(--muted);font-size:12px">No sections enabled. Turn some on in Manage Sections →</div>`;
+      return;
+    }
+    c.innerHTML = enabled.map(s => sectionEditor(s)).join('');
+  }
+
+  function sectionEditor(s) {
+    const isCustom = s.id.startsWith('custom_');
+    const removeBtn = isCustom
+      ? `<button class="btn btn-danger btn-sm" onclick="removeCustomSection('${s.id}')">Remove</button>` : '';
+    let body = '';
+
+    if (s.render === 'text' || s.render === 'custom') {
+      body = `<textarea rows="4" class="full-width" style="width:100%" oninput="setField('${s.id}','text',this.value)" placeholder="Write content...">${esc(s.text || '')}</textarea>`;
+    }
+    else if (s.render === 'tags') {
+      body = `<input type="text" style="width:100%" value="${esc((s.tags || []).join(', '))}" oninput="setTags('${s.id}',this.value)" placeholder="Comma separated (e.g. Python, AWS, Docker)"/>
+              <div class="skills-note">Comma separated</div>`;
+    }
+    else if (s.render === 'list') {
+      body = `<textarea rows="4" style="width:100%" oninput="setList('${s.id}',this.value)" placeholder="One item per line">${esc((s.items || []).join('\n'))}</textarea>
+              <div class="skills-note">One item per line</div>`;
+    }
+    else if (s.render === 'experience') {
+      body = (s.items || []).map((it, i) => `
+        <div class="custom-section-card">
+          <div class="form-row">
+            <div class="form-field"><label>Role</label><input value="${esc(it.role||'')}" oninput="setItem('${s.id}',${i},'role',this.value)"/></div>
+            <div class="form-field"><label>Company</label><input value="${esc(it.company||'')}" oninput="setItem('${s.id}',${i},'company',this.value)"/></div>
+          </div>
+          <div class="form-row">
+            <div class="form-field"><label>Location</label><input value="${esc(it.location||'')}" oninput="setItem('${s.id}',${i},'location',this.value)"/></div>
+            <div class="form-field"><label>Start</label><input value="${esc(it.start||'')}" oninput="setItem('${s.id}',${i},'start',this.value)"/></div>
+            <div class="form-field"><label>End</label><input value="${esc(it.end||'')}" oninput="setItem('${s.id}',${i},'end',this.value)"/></div>
+          </div>
+          <div class="form-field full"><label>Description (one bullet per line)</label><textarea rows="3" oninput="setItem('${s.id}',${i},'description',this.value)">${esc(it.description||'')}</textarea></div>
+          <button class="btn btn-danger btn-sm" style="margin-top:8px" onclick="removeItem('${s.id}',${i})">Remove Entry</button>
+        </div>`).join('') +
+        `<button class="btn btn-ghost btn-sm" onclick="addItem('${s.id}')">+ Add Entry</button>`;
+    }
+    else if (s.render === 'education') {
+      body = (s.items || []).map((it, i) => `
+        <div class="custom-section-card">
+          <div class="form-row">
+            <div class="form-field"><label>Degree / Field</label><input value="${esc(it.degree||'')}" oninput="setItem('${s.id}',${i},'degree',this.value)"/></div>
+            <div class="form-field"><label>School</label><input value="${esc(it.school||'')}" oninput="setItem('${s.id}',${i},'school',this.value)"/></div>
+          </div>
+          <div class="form-row">
+            <div class="form-field"><label>Location</label><input value="${esc(it.location||'')}" oninput="setItem('${s.id}',${i},'location',this.value)"/></div>
+            <div class="form-field"><label>Date</label><input value="${esc(it.date||'')}" oninput="setItem('${s.id}',${i},'date',this.value)"/></div>
+          </div>
+          <div class="form-field full"><label>Description (optional)</label><textarea rows="2" oninput="setItem('${s.id}',${i},'description',this.value)">${esc(it.description||'')}</textarea></div>
+          <button class="btn btn-danger btn-sm" style="margin-top:8px" onclick="removeItem('${s.id}',${i})">Remove Entry</button>
+        </div>`).join('') +
+        `<button class="btn btn-ghost btn-sm" onclick="addItem('${s.id}')">+ Add Entry</button>`;
+    }
+    else if (s.render === 'projects') {
+      body = (s.items || []).map((it, i) => `
+        <div class="custom-section-card">
+          <div class="form-field full"><label>Project Name</label><input value="${esc(it.name||'')}" oninput="setItem('${s.id}',${i},'name',this.value)"/></div>
+          <div class="form-field full"><label>Description</label><textarea rows="2" oninput="setItem('${s.id}',${i},'description',this.value)">${esc(it.description||'')}</textarea></div>
+          <button class="btn btn-danger btn-sm" style="margin-top:8px" onclick="removeItem('${s.id}',${i})">Remove Entry</button>
+        </div>`).join('') +
+        `<button class="btn btn-ghost btn-sm" onclick="addItem('${s.id}')">+ Add Entry</button>`;
+    }
+
+    return `<div class="panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <div class="panel-title" style="margin-bottom:0">${esc(s.name)}</div>
+        ${removeBtn}
+      </div>
+      ${body}
+    </div>`;
+  }
+
+  // field setters (update in-memory, no re-render → keeps focus)
+  function setField(id, key, val) { const s = findSection(id); if (s) s[key] = val; }
+  function setTags(id, val) { const s = findSection(id); if (s) s.tags = val.split(',').map(x=>x.trim()).filter(Boolean); }
+  function setList(id, val) { const s = findSection(id); if (s) s.items = val.split('\n').map(x=>x.trim()).filter(Boolean); }
+  function setItem(id, i, key, val) { const s = findSection(id); if (s && s.items && s.items[i]) s.items[i][key] = val; }
+
+  function addItem(id) {
+    const s = findSection(id);
+    if (!s) return;
+    if (!s.items) s.items = [];
+    const blank = {
+      experience: {role:'',company:'',location:'',start:'',end:'',description:''},
+      education:  {degree:'',school:'',location:'',date:'',description:''},
+      projects:   {name:'',description:''},
+    }[s.render] || {};
+    s.items.push(blank);
+    renderBuilder();
+  }
+  function removeItem(id, i) { const s = findSection(id); if (s && s.items) { s.items.splice(i,1); renderBuilder(); } }
+
+  // ── Custom sections ────────────────────────────────────────────
+  function addCustomSection() {
+    const name = document.getElementById('newCustomName').value.trim();
+    const render = document.getElementById('newCustomRender').value;
+    if (!name) { toast('Section name required', true); return; }
+    const id = 'custom_' + Date.now();
+    const sec = { id, name, render, enabled: true };
+    if (render === 'tags') sec.tags = [];
+    else if (render === 'list') sec.items = [];
+    else sec.text = '';
+    profileData.sections.push(sec);
+    document.getElementById('newCustomName').value = '';
+    renderManageSections();
+    renderBuilder();
+    renderAIRules();
+    toast('Section added — fill it in below');
+  }
+
+  function removeCustomSection(id) {
+    profileData.sections = profileData.sections.filter(s => s.id !== id);
+    delete aiRules[id];
+    renderManageSections();
+    renderBuilder();
+    renderAIRules();
+  }
+
+  async function saveProfile() {
+    updateContact();
+    try {
+      const res = await fetch('/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profileData),
+      });
+      if (!res.ok) { toast('Save failed', true); return; }
+      const saved = document.getElementById('profileSaved');
+      saved.style.display = 'inline';
+      setTimeout(() => saved.style.display = 'none', 2500);
+      renderAIRules();
+    } catch (e) { toast('Server error saving profile', true); }
+  }
+
+  async function previewProfile() {
+    updateContact();
+    try {
+      const res = await fetch('/profile/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profileData),
+      });
+      const html = await res.text();
+      openPreview(html);
+    } catch (e) { toast('Could not build preview', true); }
+  }
+
+  function openPreview(html) {
+    document.getElementById('previewFrame').srcdoc = html;
+    document.getElementById('previewModal').classList.add('open');
+  }
+  function closePreview() {
+    document.getElementById('previewModal').classList.remove('open');
+  }
+  function previewTailored() {
+    if (currentHtml) openPreview(currentHtml);
+    else toast('No preview available', true);
+  }
+
+  async function downloadProfilePdf() {
+    updateContact();
+    toast('Building your resume PDF…');
+    try {
+      const res = await fetch('/profile/download', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profileData),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        toast(err.detail || 'Could not build PDF', true);
+        return;
+      }
+      // stream the PDF back as a download
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = (profileData.name || 'resume').replace(/[^\w\-]/g, '_') + '.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast('Resume downloaded');
+    } catch (e) { toast('Server error building PDF', true); }
+  }
+
+  // ══ DYNAMIC AI RULES ══════════════════════════════════════════════
+  function renderAIRules() {
+    const c = document.getElementById('aiRulesList');
+    const enabled = profileData.sections.filter(s => s.enabled !== false);
+    if (!enabled.length) {
+      c.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:12px 0">No sections yet. Build your resume first.</div>`;
+      return;
+    }
+    c.innerHTML = enabled.map(s => {
+      const level = RULE_LEVELS.includes(aiRules[s.id]) ? aiRules[s.id] : 'balanced';
+      return `<div class="rule-row" style="margin-bottom:10px">
+        <div class="rule-row-header">
+          <div>
+            <div class="rule-label">${esc(s.name)}</div>
+            <div class="rule-sublabel">How freely can the AI rewrite this section?</div>
+          </div>
+          <select onchange="setRule('${s.id}', this.value)"
+            style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:6px 10px;color:var(--text);font-family:var(--mono);font-size:11px">
+            <option value="strict"   ${level==='strict'?'selected':''}>Strict</option>
+            <option value="balanced" ${level==='balanced'?'selected':''}>Balanced</option>
+            <option value="flexible" ${level==='flexible'?'selected':''}>Flexible</option>
+            <option value="aggressive" ${level==='aggressive'?'selected':''}>⚡ Aggressive</option>
+          </select>
+        </div>
+        <div class="rule-hint ${level==='strict'?'honest':level==='aggressive'?'lie':level==='flexible'?'lie':''}" id="rulehint-${s.id}">${RULE_LEVEL_HINT[level]}</div>
+      </div>`;
+    }).join('');
+  }
+
+  function setRule(id, level) {
+    aiRules[id] = level;
+    const hint = document.getElementById('rulehint-' + id);
+    if (hint) {
+      hint.textContent = RULE_LEVEL_HINT[level];
+      hint.className = 'rule-hint ' + (level==='strict'?'honest':level==='aggressive'?'lie':level==='flexible'?'lie':'');
+    }
+  }
+
+  function saveRules() {
+    localStorage.setItem('aiRules', JSON.stringify(aiRules));
+    const saved = document.getElementById('rulesSaved');
+    saved.style.display = 'inline';
+    setTimeout(() => saved.style.display = 'none', 3000);
+  }
+
+  function resetRules() {
+    aiRules = {};
+    localStorage.setItem('aiRules', JSON.stringify(aiRules));
+    renderAIRules();
+  }
+
+  // ══ AI PROMPT PREVIEW ══════════════════════════════════════════════
+  async function loadPromptPreview() {
+    const sel = document.getElementById('promptJobSelect');
+    const prev = sel ? sel.value : '';
+    if (sel) {
+      try {
+        const jobs = await (await fetch('/jobs')).json();
+        sel.innerHTML = '<option value="">— template (no specific job) —</option>' +
+          jobs.map(j => `<option value="${j.id}" ${String(j.id)===prev?'selected':''}>${esc(j.title)} @ ${esc(j.company)}</option>`).join('');
+      } catch (e) {}
+    }
+    const jobId = sel ? sel.value : '';
+    try {
+      const res = await fetch('/prompt/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rules: getCurrentRules(), job_id: jobId || null }),
+      });
+      const data = await res.json();
+      document.getElementById('promptModel').textContent  = data.model || '—';
+      document.getElementById('promptSystem').textContent = data.system || '—';
+      document.getElementById('promptUser').textContent   = data.user || '—';
+    } catch (e) { toast('Could not load prompt', true); }
+  }
+
+  // ── Reset DB ─────────────────────────────────────────────────────
+  async function resetDB() {
+    if (!confirm('Clear all jobs and start fresh?')) return;
+    closePane();
+    await fetch('/reset', { method: 'POST' });
+    jobsCache = {}; parsedCache = {};
+    document.getElementById('jobsList').innerHTML = '';
+    document.getElementById('resultsSection').style.display = 'none';
+    document.getElementById('emptyState').style.display     = 'block';
+    document.getElementById('statusDot').className  = 'status-dot';
+    document.getElementById('statusText').textContent = 'idle';
+    toast('DB reset. Ready for a new run.');
+  }
+
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closePane(); });
+
+  // ── Helpers ──────────────────────────────────────────────────────
+  function esc(s) {
+    return String(s || '')
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  let toastTimer = null;
+  function toast(msg, isError = false) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'toast show' + (isError ? ' error' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = 'toast'; }, 3500);
+  }
+
+  document.getElementById('resumeModal').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+
+  // ── Init ─────────────────────────────────────────────────────────
+  loadProfile();
+  pollStatus();
+  loadJobs();
+  startPipelinePolling();
+</script>
+</body>
+</html>
